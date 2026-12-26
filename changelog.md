@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+* Bundle `drawterm` in the `resources` tarball, next to `qemu-img`, to run
+  commands and transfer files in 9front guests, which have no SSH server. The
+  Linux binary is statically linked and built without X11, it's meant to be run
+  headless (`drawterm -G`)
+
 ### Changed
 
 * Build the macOS bundles for ARM64. ARM64 guests can now use hardware

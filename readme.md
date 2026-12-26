@@ -6,6 +6,7 @@ GitHub action.
 
 The following resources are bundled:
 
+* `drawterm`
 * `qemu-img`
 * `qemu-system-aarch64`
 * `qemu-system-sparc64`

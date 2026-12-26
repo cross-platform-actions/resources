@@ -346,9 +346,50 @@ class Qemu
   def architectures = @architectures ||= ARCHITECTURES.map { _1.new(self) }
 end
 
+class Drawterm
+  COMMIT = "cf6a88fe6a256acc097245810f8d3b8a9f9ab977"
+
+  private_constant :COMMIT
+
+  URL = "https://git.9front.org/plan9front/drawterm/#{COMMIT}/snap.tar.gz"
+
+  private_constant :URL
+
+  DIRECTORY = "drawterm"
+
+  private_constant :DIRECTORY
+
+  ARCHIVE = "drawterm.tar.gz"
+
+  private_constant :ARCHIVE
+
+  def initialize(platform:)
+    @platform = platform
+  end
+
+  def binary = File.join(DIRECTORY, "drawterm")
+
+  def fetch
+    FileUtils.rm_rf DIRECTORY
+    download_file(URL, ARCHIVE)
+    execute "tar", "-xf", ARCHIVE
+    FileUtils.rm ARCHIVE
+  end
+
+  def build
+    execute "make", "-C", DIRECTORY, "-j#{Etc.nprocessors}", *platform.make_variables
+  end
+
+  private
+
+  attr_reader :platform
+end
+
 class CIRunner
   def run
     host.install_prerequisite
+    drawterm.fetch
+    drawterm.build
     qemu.fetch
     qemu.build
     bundle_resources
@@ -391,6 +432,8 @@ class CIRunner
     @qemu ||= Qemu.new(self)
   end
 
+  def drawterm = @drawterm ||= Drawterm.new(platform: host.drawterm)
+
   class Host
     def name
       self.class.name.split("::").last.downcase
@@ -405,6 +448,8 @@ class CIRunner
     def libslirp
       @libslirp ||= Libslirp.new
     end
+
+    def drawterm = @drawterm ||= Drawterm.new
 
     def bundle_uefi(firmware_target_dir)
       FileUtils.cp "OVMF.fd", File.join(firmware_target_dir, "uefi.fd")
@@ -490,6 +535,12 @@ class CIRunner
     end
 
     private_constant :Libslirp
+
+    class Drawterm
+      def make_variables = %w[CONF=osx-cocoa]
+    end
+
+    private_constant :Drawterm
   end
 
   class Linux < Host
@@ -500,6 +551,8 @@ class CIRunner
     def libslirp
       @libslirp ||= Libslirp.new
     end
+
+    def drawterm = @drawterm ||= Drawterm.new
 
     def install_prerequisite
       return unless ENV.key?("CI")
@@ -516,6 +569,7 @@ class CIRunner
         libarchive-tools
         libblkid
         libmount
+        linux-headers
         make
         meson
         musl-dev
@@ -588,14 +642,27 @@ class CIRunner
     end
 
     private_constant :Libslirp
+
+    class Drawterm
+      def make_variables
+        [
+          "CONF=fbdev",
+          "AUDIO=none",
+          "LDADD=-lm",
+          "LDFLAGS=-pthread -static -s"
+        ]
+      end
+    end
+
+    private_constant :Drawterm
   end
 
   private
 
   def bundle_resources
     FileUtils.mkdir_p "work"
-    FileUtils.cp_r "qemu/build/qemu-img", "work"
-    execute "tar", "-C", "work", "-c", "-f", "resources-#{host.name}.tar", "."
+    FileUtils.cp ["qemu/build/qemu-img", drawterm.binary], "work"
+    execute "tar", "-C", "work", "-c", "-f", "resources-#{host.name}.tar", ".", env: { COPYFILE_DISABLE: 1 }
     FileUtils.rm_r "work"
   end
 end

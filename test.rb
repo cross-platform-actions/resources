@@ -17,6 +17,12 @@ def qemu_path(architecture)
   "qemu/build/qemu-system-#{architecture}"
 end
 
+def drawterm_path = "drawterm/drawterm"
+
+def resources_bundle
+  QemuSystemValidator::TarFile.new("resources-#{QemuSystemValidator.host_os}.tar")
+end
+
 def assert_qemu_system(architecture, firmwares:)
   validator = QemuSystemValidator.new(architecture, firmwares)
   assert validator.valid?, validator.message
@@ -27,12 +33,11 @@ def assert_usable_firmwares(architecture)
   assert validator.valid?, validator.message
 end
 
-def assert_only_system_dependencies(architecture)
+def assert_only_system_dependencies(binary_path)
   return unless QemuSystemValidator.host_os == "macos"
 
   allowed_prefixes = Set.new ["/System/Library/Frameworks", "/usr/lib"]
-  qemu_path = qemu_path(architecture)
-  result = execute "otool", "-L", qemu_path
+  result = execute "otool", "-L", binary_path
 
   non_system_dependecies = result
       .split("\n")
@@ -41,16 +46,15 @@ def assert_only_system_dependencies(architecture)
       .reject { |path| allowed_prefixes.any? { path.start_with?(_1) } }
       .map { _1.split.first }
 
-  assert non_system_dependecies.empty?, %("#{qemu_path}" is linked with the following non-system dependencies:\n#{non_system_dependecies.join("\n")})
+  assert non_system_dependecies.empty?, %("#{binary_path}" is linked with the following non-system dependencies:\n#{non_system_dependecies.join("\n")})
 end
 
-def assert_statically_linked(architecture)
+def assert_statically_linked(binary_path)
   return unless QemuSystemValidator.host_os == "linux"
 
-  qemu_path = qemu_path(architecture)
-  result = execute "file", qemu_path
+  result = execute "file", binary_path
   statically_linked = result.include?("static-pie linked") || result.include?("statically linked")
-  assert statically_linked, %("#{qemu_path}" is not statically linked:\n#{result})
+  assert statically_linked, %("#{binary_path}" is not statically linked:\n#{result})
 end
 
 def assert_hardware_acceleration(architecture)
@@ -61,6 +65,22 @@ def assert_hardware_acceleration(architecture)
 end
 
 describe "resources" do
+  describe "resources bundle" do
+    it "contains qemu-img and drawterm at the top level" do
+      assert_equal %w[drawterm qemu-img], resources_bundle.paths
+    end
+  end
+
+  describe "drawterm" do
+    it "is only linked with system dependencies" do
+      assert_only_system_dependencies drawterm_path
+    end
+
+    it "is statically linked" do
+      assert_statically_linked drawterm_path
+    end
+  end
+
   describe "qemu-system" do
     describe "x86_64" do
       it "contains the correct file structure for x86_64" do
@@ -80,11 +100,11 @@ describe "resources" do
       end
 
       it "is only linked with system dependencies" do
-        assert_only_system_dependencies "x86_64"
+        assert_only_system_dependencies qemu_path("x86_64")
       end
 
       it "is statically linked" do
-        assert_statically_linked "x86_64"
+        assert_statically_linked qemu_path("x86_64")
       end
     end
 
@@ -102,11 +122,11 @@ describe "resources" do
       end
 
       it "is only linked with system dependencies" do
-        assert_only_system_dependencies "aarch64"
+        assert_only_system_dependencies qemu_path("aarch64")
       end
 
       it "is statically linked" do
-        assert_statically_linked "aarch64"
+        assert_statically_linked qemu_path("aarch64")
       end
 
       it "supports hardware acceleration" do
@@ -128,11 +148,11 @@ describe "resources" do
       end
 
       it "is only linked with system dependencies" do
-        assert_only_system_dependencies "riscv64"
+        assert_only_system_dependencies qemu_path("riscv64")
       end
 
       it "is statically linked" do
-        assert_statically_linked "riscv64"
+        assert_statically_linked qemu_path("riscv64")
       end
     end
 
@@ -149,11 +169,11 @@ describe "resources" do
       end
 
       it "is only linked with system dependencies" do
-        assert_only_system_dependencies "sparc64"
+        assert_only_system_dependencies qemu_path("sparc64")
       end
 
       it "is statically linked" do
-        assert_statically_linked "sparc64"
+        assert_statically_linked qemu_path("sparc64")
       end
     end
   end
