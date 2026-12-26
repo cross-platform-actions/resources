@@ -9,6 +9,7 @@ The following resources are bundled:
 * `drawterm`
 * `qemu-img`
 * `qemu-system-aarch64`
+* `qemu-system-riscv64`
 * `qemu-system-sparc64`
 * `qemu-system-x86_64`
 
