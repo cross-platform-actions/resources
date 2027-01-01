@@ -10,11 +10,6 @@ class Qemu
   # Version of QEMU to bundle
   VERSION = "11.1.3"
 
-  # Map of canonicalized host architectures
-  ALIASES = {
-    aarch64: :arm64
-  }.freeze
-
   # Interface to access which firmware to bundle for each QEMU architecture
   class Architecture
     def initialize(qemu)
@@ -215,11 +210,9 @@ class Qemu
     def firmwares = FIRMWARES
   end
 
-  # Specifies which QEMU architectures to bundle for a given host architecture.
-  ENABLED_ARCHITECTURES = {
-    x86_64: [X86_64, Arm64, Riscv64, Sparc64],
-    arm64: [Arm64, Sparc64]
-  }.freeze
+  ARCHITECTURES = [X86_64, Arm64, Riscv64, Sparc64].freeze
+
+  private_constant :ARCHITECTURES
 
   # Fixes carried on top of the QEMU release, applied to the extracted source
   # before it is built. Each patch explains in its header what it fixes and
@@ -275,7 +268,7 @@ class Qemu
     libslirp.build
 
     Dir.chdir "qemu/build" do
-      target_list = enabled_architectures.map { "#{_1.name}-softmmu" }.join(",")
+      target_list = architectures.map { "#{_1.name}-softmmu" }.join(",")
       target_list_arg = "--target-list=" + target_list
       args = %w[
         --prefix=/tmp/cross-platform-actions
@@ -323,7 +316,7 @@ class Qemu
       ].append(target_list_arg)
        .concat(ci_runner.qemu_build_flags)
 
-      make_targets = enabled_architectures.map(&:qemu_name).join(" ")
+      make_targets = architectures.map(&:qemu_name).join(" ")
       execute "../configure", *args, env: { LDFLAGS: ldflags }
       execute "make -j#{Etc.nprocessors} qemu-img #{make_targets}"
       execute "ls", "-lh"
@@ -334,7 +327,7 @@ class Qemu
 
   def bundle
     FileUtils.mkdir_p target_directory
-    enabled_architectures.each(&:bundle)
+    architectures.each(&:bundle)
   end
 
   private
@@ -349,10 +342,7 @@ class Qemu
     ci_runner.host.libslirp
   end
 
-  def enabled_architectures
-    @enabled_architectures ||=
-      ci_runner.enabled_architectures.map { _1.new(self) }
-  end
+  def architectures = @architectures ||= ARCHITECTURES.map { _1.new(self) }
 end
 
 class CIRunner
@@ -362,10 +352,6 @@ class CIRunner
     qemu.build
     bundle_resources
     qemu.bundle
-  end
-
-  def enabled_architectures
-    host.qemu.architectures
   end
 
   def bundle_uefi(firmware_target_dir)
@@ -407,22 +393,6 @@ class CIRunner
   class Host
     def name
       self.class.name.split("::").last.downcase
-    end
-
-    class Qemu
-      def architectures
-        ::Qemu::ENABLED_ARCHITECTURES[architecture]
-      end
-
-      private
-
-      def architecture
-        @architecture ||= cpu.then { ::Qemu::ALIASES.fetch(_1, _1) }
-      end
-
-      def cpu
-        Gem::Platform.local.cpu.to_sym
-      end
     end
   end
 
@@ -468,10 +438,8 @@ class CIRunner
       ].map { File.join(brew_prefix, "opt", _1) + ".dylib" }
     end
 
-    class Qemu < Host::Qemu
-      def build_flags
-        []
-      end
+    class Qemu
+      def build_flags = %w[--disable-pvg]
 
       def ldflags
         @ldflags ||= [
@@ -560,7 +528,7 @@ class CIRunner
       FileUtils.cp "/usr/share/OVMF/OVMF.fd", File.join(firmware_target_dir, "uefi.fd")
     end
 
-    class Qemu < Host::Qemu
+    class Qemu
       def build_flags
         %w[--static]
       end

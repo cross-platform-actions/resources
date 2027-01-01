@@ -53,6 +53,13 @@ def assert_statically_linked(architecture)
   assert statically_linked, %("#{qemu_path}" is not statically linked:\n#{result})
 end
 
+def assert_hardware_acceleration(architecture)
+  return unless QemuSystemValidator.host_os == "macos"
+
+  accelerators = execute(qemu_path(architecture), "-accel", "help").split("\n")
+  assert_includes accelerators, "hvf"
+end
+
 describe "resources" do
   describe "qemu-system" do
     describe "x86_64" do
@@ -100,6 +107,10 @@ describe "resources" do
 
       it "is statically linked" do
         assert_statically_linked "aarch64"
+      end
+
+      it "supports hardware acceleration" do
+        assert_hardware_acceleration "aarch64"
       end
     end
 

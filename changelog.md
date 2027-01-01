@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+* Build the macOS bundles for ARM64. ARM64 guests can now use hardware
+  acceleration (HVF) on Apple Silicon, where the previous x86-64 bundles ran
+  under Rosetta and could only emulate. The file names are unchanged
+* Build QEMU without ParavirtualizedGraphics support on macOS. It only served
+  macOS guests and doesn't build with the macOS 27 SDK
+
+### Removed
+
+* Drop support for Intel Macs. The last release with macOS bundles that run on
+  them is 2.1.0
+
 ## [2.1.0] - 2026-11-01
 
 ### Added

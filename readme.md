@@ -11,6 +11,8 @@ The following resources are bundled:
 * `qemu-system-sparc64`
 * `qemu-system-x86_64`
 
+The bundles are built for Linux on x86-64 and macOS on ARM64.
+
 ## Releasing
 
 Releases are cut using [relog](https://github.com/jacob-carlborg/relog), which
