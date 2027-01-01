@@ -440,7 +440,14 @@ class CIRunner
     end
 
     class Qemu
-      def build_flags = %w[--disable-pvg]
+      def build_flags
+        %W[
+          --disable-pvg
+          --enable-fdt=system
+          --extra-cflags=-I#{brew_prefix}/opt/dtc/include
+          --extra-ldflags=-L#{brew_prefix}/opt/dtc/lib
+        ]
+      end
 
       def ldflags
         @ldflags ||= [
