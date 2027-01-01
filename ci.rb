@@ -32,7 +32,8 @@ class Qemu
       bundle_uefi
       FileUtils.cp File.join("qemu", "build", qemu_name), File.join(qemu_target_dir, "qemu")
       bundle_firmware
-      execute "tar", "-C", architecture_directory, "-c", "-f", "#{qemu_name}-#{ci_runner.os_name}.tar", "."
+      execute "tar", "-C", architecture_directory, "-c", "-f", "#{qemu_name}-#{ci_runner.os_name}.tar", ".",
+        env: { COPYFILE_DISABLE: 1 }
     end
 
     def firmware_target_directory
